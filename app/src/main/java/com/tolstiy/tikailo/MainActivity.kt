@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -29,12 +30,15 @@ class MainActivity : AppCompatActivity() {
         maybeStartService()
     }
 
+    private var selectedShape: BubbleShape = BubbleShape.CIRCLE
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         prefs = Prefs(this)
+        setupShapeDropdown()
         loadSettings()
         refreshOverlayStatus()
 
@@ -51,6 +55,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupShapeDropdown() {
+        val titles = BubbleShape.entries.map { it.title }
+        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, titles)
+        binding.inputBubbleShape.setAdapter(adapter)
+        binding.inputBubbleShape.setOnItemClickListener { _, _, position, _ ->
+            selectedShape = BubbleShape.entries[position]
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshOverlayStatus()
@@ -64,6 +77,8 @@ class MainActivity : AppCompatActivity() {
         binding.inputServerUrl.setText(prefs.serverUrl)
         binding.inputApiKey.setText(prefs.apiKey)
         binding.inputModel.setText(prefs.model)
+        selectedShape = BubbleShape.fromName(prefs.bubbleShape)
+        binding.inputBubbleShape.setText(selectedShape.title, false)
         binding.switchEnabled.isChecked = prefs.enabled
     }
 
@@ -71,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         prefs.serverUrl = binding.inputServerUrl.text?.toString().orEmpty()
         prefs.apiKey = binding.inputApiKey.text?.toString().orEmpty()
         prefs.model = binding.inputModel.text?.toString().orEmpty()
+        prefs.bubbleShape = selectedShape.name
 
         // If server settings changed, reset session so next message creates fresh session.
         prefs.clearSession()
@@ -79,6 +95,8 @@ class MainActivity : AppCompatActivity() {
         binding.textStatus.text = getString(R.string.saved)
 
         if (prefs.enabled) {
+            // Restart service so bubble shape/settings apply immediately.
+            OverlayService.stop(this)
             ensurePermissionsAndStart()
         }
     }

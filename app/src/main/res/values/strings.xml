@@ -28,4 +28,5 @@
     <string name="you">Вы</string>
     <string name="assistant">Тикайло</string>
     <string name="notification_permission_denied">Без разрешения на уведомления сервис может работать нестабильно</string>
+    <string name="bubble_shape">Форма иконки ассистента</string>
 </resources>

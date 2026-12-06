@@ -91,6 +91,8 @@ class OverlayService : Service() {
         val inflater = LayoutInflater.from(this)
         binding = OverlayAssistantBinding.inflate(inflater)
 
+        applyBubbleShape()
+
         adapter = ChatAdapter(messages)
         binding.messagesList.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.messagesList.adapter = adapter
@@ -171,6 +173,13 @@ class OverlayService : Service() {
             imm.hideSoftInputFromWindow(binding.inputMessage.windowToken, 0)
         } catch (_: Throwable) {
         }
+    }
+
+    private fun applyBubbleShape() {
+        val shape = BubbleShape.fromName(prefs.bubbleShape)
+        binding.bubbleAvatar.outlineProvider = shape.outlineProvider()
+        binding.bubbleAvatar.clipToOutline = true
+        binding.bubbleAvatar.invalidateOutline()
     }
 
     private fun sendCurrentMessage() {
