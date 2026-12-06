@@ -6,7 +6,7 @@ class Prefs(context: Context) {
     private val prefs = context.getSharedPreferences("tolstiy_tikailo_prefs", Context.MODE_PRIVATE)
 
     var serverUrl: String
-        get() = prefs.getString(KEY_SERVER_URL, "")?.trim().orEmpty()
+        get() = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL)?.trim().orEmpty().ifBlank { DEFAULT_SERVER_URL }
         set(value) = prefs.edit().putString(KEY_SERVER_URL, value.trim().trimEnd('/')).apply()
 
     var apiKey: String
@@ -34,6 +34,7 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        const val DEFAULT_SERVER_URL = "https://api.opencode.ai"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_API_KEY = "api_key"
         private const val KEY_MODEL = "model"

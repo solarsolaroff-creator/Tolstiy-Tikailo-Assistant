@@ -22,8 +22,8 @@ class OpenCodeClient(
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     suspend fun sendMessage(text: String): String = withContext(Dispatchers.IO) {
-        val base = prefs.serverUrl.trim().trimEnd('/')
-        if (base.isBlank()) error("Не указан адрес OpenCode сервера в настройках")
+        val base = prefs.serverUrl.trim().trimEnd('/').ifBlank { Prefs.DEFAULT_SERVER_URL }
+        if (prefs.apiKey.isBlank()) error("Не указан API ключ в настройках")
 
         val sessionId = ensureSession(base)
         sendPrompt(base, sessionId, text)

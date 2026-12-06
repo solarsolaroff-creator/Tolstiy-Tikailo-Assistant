@@ -74,7 +74,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadSettings() {
-        binding.inputServerUrl.setText(prefs.serverUrl)
         binding.inputApiKey.setText(prefs.apiKey)
         binding.inputModel.setText(prefs.model)
         selectedShape = BubbleShape.fromName(prefs.bubbleShape)
@@ -83,12 +82,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun saveSettings() {
-        prefs.serverUrl = binding.inputServerUrl.text?.toString().orEmpty()
         prefs.apiKey = binding.inputApiKey.text?.toString().orEmpty()
         prefs.model = binding.inputModel.text?.toString().orEmpty()
         prefs.bubbleShape = selectedShape.name
 
-        // If server settings changed, reset session so next message creates fresh session.
+        // Reset session so next message uses fresh settings.
         prefs.clearSession()
 
         Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
@@ -151,7 +149,7 @@ class MainActivity : AppCompatActivity() {
         val status = when {
             !prefs.enabled -> "Ассистент выключен"
             !canDraw -> "Включён, но нет разрешения на оверлей"
-            prefs.serverUrl.isBlank() -> "Включён, но не указан адрес сервера"
+            prefs.apiKey.isBlank() -> "Включён, но не указан API ключ"
             else -> "Ассистент включён. Пузырь появится поверх экрана."
         }
         binding.textStatus.text = status
