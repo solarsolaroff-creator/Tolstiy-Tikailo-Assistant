@@ -20,192 +20,98 @@ class OpenCodeClient(
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+    private val history = mutableListOf<Pair<String, String>>() // role to content
 
     suspend fun sendMessage(text: String): String = withContext(Dispatchers.IO) {
         val base = prefs.serverUrl.trim().trimEnd('/').ifBlank { Prefs.DEFAULT_SERVER_URL }
-        if (prefs.apiKey.isBlank()) error("Не указан API ключ в настройках")
+        val key = prefs.apiKey.trim()
+        if (key.isBlank()) error("Не указан API ключ в настройках")
 
-        val sessionId = ensureSession(base)
-        sendPrompt(base, sessionId, text)
-        fetchLastAssistantText(base, sessionId)
-    }
+        val model = prefs.model.trim().ifBlank { DEFAULT_MODEL }
 
-    private fun ensureSession(base: String): String {
-        val existing = prefs.sessionId
-        if (existing.isNotBlank()) {
-            // Verify session still exists; if not, create a new one.
-            val check = requestBuilder("$base/api/session/$existing").get().build()
-            http.newCall(check).execute().use { resp ->
-                if (resp.isSuccessful) return existing
-                // fall through to create new
-            }
+        history.add("user" to text)
+        // Keep last 20 messages to avoid huge payload.
+        while (history.size > 20) history.removeAt(0)
+
+        val messages = JSONArray()
+        messages.put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+        for ((role, content) in history) {
+            messages.put(JSONObject().put("role", role).put("content", content))
         }
 
-        val body = JSONObject().put("title", "Толстый Тикайло").toString().toRequestBody(jsonMedia)
-        val req = requestBuilder("$base/api/session").post(body).build()
-        http.newCall(req).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) error("Не удалось создать сессию (${resp.code}): ${raw.take(300)}")
-            val obj = JSONObject(raw)
-            val id = obj.optString("id")
-            if (id.isBlank()) error("Сервер не вернул id сессии: ${raw.take(300)}")
-            prefs.sessionId = id
-
-            // Try to set model if configured (best-effort).
-            val model = prefs.model
-            if (model.isNotBlank()) {
-                trySetModel(base, id, model)
-            }
-            return id
-        }
-    }
-
-    private fun trySetModel(base: String, sessionId: String, model: String) {
-        try {
-            // OpenCode model ref can be "provider/model" or just model id depending on setup.
-            val payload = if (model.contains("/")) {
-                val parts = model.split("/", limit = 2)
-                JSONObject().put("providerID", parts[0]).put("modelID", parts[1])
-            } else {
-                JSONObject().put("modelID", model)
-            }
-            val body = payload.toString().toRequestBody(jsonMedia)
-            val req = requestBuilder("$base/api/session/$sessionId/model").post(body).build()
-            http.newCall(req).execute().use { /* ignore result */ }
-        } catch (_: Throwable) {
-            // Model selection is optional; ignore failures.
-        }
-    }
-
-    private fun sendPrompt(base: String, sessionId: String, text: String) {
         val payload = JSONObject()
-            .put("text", text)
+            .put("model", model)
+            .put("messages", messages)
+            .put("stream", false)
+
         val body = payload.toString().toRequestBody(jsonMedia)
-        val req = requestBuilder("$base/api/session/$sessionId/prompt")
+        val req = Request.Builder()
+            .url("$base/chat/completions")
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer $key")
             .post(body)
             .build()
+
         http.newCall(req).execute().use { resp ->
             val raw = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
-                // If session was lost, reset and throw a clear error.
-                if (resp.code == 404) prefs.clearSession()
-                error("Ошибка запроса (${resp.code}): ${raw.take(400)}")
+                // Remove last user message from history on failure so retry is clean.
+                if (history.isNotEmpty()) history.removeAt(history.lastIndex)
+                error("Ошибка API (${resp.code}): ${raw.take(500)}")
             }
-            // Some servers return the assistant message directly; that's fine, we still fetch below.
+
+            val obj = JSONObject(raw)
+            val content = extractContent(obj)
+            if (content.isBlank()) {
+                if (history.isNotEmpty()) history.removeAt(history.lastIndex)
+                error("Пустой ответ от API: ${raw.take(500)}")
+            }
+            history.add("assistant" to content)
+            return@withContext content
         }
     }
 
-    private fun fetchLastAssistantText(base: String, sessionId: String): String {
-        val req = requestBuilder("$base/api/session/$sessionId/message?limit=100").get().build()
-        http.newCall(req).execute().use { resp ->
-            val raw = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) error("Не удалось прочитать ответ (${resp.code}): ${raw.take(300)}")
-
-            val arr = parseMessagesArray(raw)
-            // Walk from end to find last assistant message with text.
-            for (i in arr.length() - 1 downTo 0) {
-                val item = arr.optJSONObject(i) ?: continue
-                if (isAssistantMessage(item)) {
-                    val text = extractText(item)
-                    if (text.isNotBlank()) return text
-                }
-            }
-
-            // Fallback: return any last text we can find.
-            for (i in arr.length() - 1 downTo 0) {
-                val item = arr.optJSONObject(i) ?: continue
-                val text = extractText(item)
-                if (text.isNotBlank()) return text
-            }
-
-            return "(пустой ответ)"
-        }
+    fun clearHistory() {
+        history.clear()
     }
 
-    private fun parseMessagesArray(raw: String): JSONArray {
-        val trimmed = raw.trim()
-        if (trimmed.startsWith("[")) return JSONArray(trimmed)
-        if (trimmed.startsWith("{")) {
-            val obj = JSONObject(trimmed)
-            val keys = listOf("messages", "data", "items", "result")
-            for (k in keys) {
-                val v = obj.opt(k)
-                if (v is JSONArray) return v
-            }
-            // Single message object
-            return JSONArray().put(obj)
-        }
-        return JSONArray()
-    }
-
-    private fun isAssistantMessage(item: JSONObject): Boolean {
-        val role = item.optString("role")
-        if (role == "assistant" || role == "model") return true
-        val info = item.optJSONObject("info")
-        if (info != null) {
-            val r = info.optString("role")
-            if (r == "assistant" || r == "model") return true
-        }
-        return false
-    }
-
-    private fun extractText(item: JSONObject): String {
-        // Direct text field
-        val direct = item.optString("text")
-        if (direct.isNotBlank() && direct != "null") return direct
-
-        // parts array (common in opencode)
-        val parts = item.optJSONArray("parts")
-        if (parts != null) {
-            val sb = StringBuilder()
-            for (i in 0 until parts.length()) {
-                val p = parts.optJSONObject(i) ?: continue
-                val type = p.optString("type")
-                if (type == "text" || type.isBlank()) {
-                    val t = p.optString("text")
-                    if (t.isNotBlank() && t != "null") {
+    private fun extractContent(obj: JSONObject): String {
+        // OpenAI-compatible: choices[0].message.content
+        val choices = obj.optJSONArray("choices")
+        if (choices != null && choices.length() > 0) {
+            val choice = choices.optJSONObject(0)
+            val message = choice?.optJSONObject("message")
+            val content = message?.opt("content")
+            if (content is String) return content.trim()
+            // Some APIs return content as array of parts
+            if (content is JSONArray) {
+                val sb = StringBuilder()
+                for (i in 0 until content.length()) {
+                    val part = content.optJSONObject(i) ?: continue
+                    val t = part.optString("text")
+                    if (t.isNotBlank()) {
                         if (sb.isNotEmpty()) sb.append("\n")
                         sb.append(t)
                     }
                 }
+                if (sb.isNotEmpty()) return sb.toString().trim()
             }
-            if (sb.isNotEmpty()) return sb.toString()
+            // fallback: text field
+            val text = choice?.optString("text").orEmpty()
+            if (text.isNotBlank()) return text.trim()
         }
 
-        // nested "message" / "content"
-        val content = item.opt("content")
-        if (content is String && content.isNotBlank()) return content
-        if (content is JSONArray) {
-            val sb = StringBuilder()
-            for (i in 0 until content.length()) {
-                val c = content.optJSONObject(i) ?: continue
-                val t = c.optString("text")
-                if (t.isNotBlank()) {
-                    if (sb.isNotEmpty()) sb.append("\n")
-                    sb.append(t)
-                }
-            }
-            if (sb.isNotEmpty()) return sb.toString()
-        }
-
-        // info.text
-        val info = item.optJSONObject("info")
-        if (info != null) {
-            val t = info.optString("text")
-            if (t.isNotBlank() && t != "null") return t
-        }
+        // Some APIs return "output_text" or "text"
+        val outputText = obj.optString("output_text", "")
+        if (outputText.isNotBlank()) return outputText.trim()
+        val text = obj.optString("text", "")
+        if (text.isNotBlank()) return text.trim()
 
         return ""
     }
 
-    private fun requestBuilder(url: String): Request.Builder {
-        val b = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-        val key = prefs.apiKey
-        if (key.isNotBlank()) {
-            b.header("Authorization", "Bearer $key")
-        }
-        return b
+    companion object {
+        private const val DEFAULT_MODEL = "big-pickle"
+        private const val SYSTEM_PROMPT = "Ты Толстый Тикайло — дружелюбный AI-ассистент. Отвечай по делу, понятно и на языке пользователя."
     }
 }

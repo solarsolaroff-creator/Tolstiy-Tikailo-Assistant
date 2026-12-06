@@ -34,7 +34,7 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "https://api.opencode.ai"
+        const val DEFAULT_SERVER_URL = "https://opencode.ai/zen/v1"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_API_KEY = "api_key"
         private const val KEY_MODEL = "model"
