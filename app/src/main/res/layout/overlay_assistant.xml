@@ -6,20 +6,19 @@
     <!-- Collapsed bubble -->
     <FrameLayout
         android:id="@+id/bubble"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
-        android:background="@drawable/bubble_bg"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
         android:contentDescription="@string/app_name"
         android:elevation="8dp">
 
-        <TextView
+        <ImageView
+            android:id="@+id/bubbleAvatar"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:text="TT"
-            android:textColor="#FFFFFFFF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:background="@drawable/circle_clip"
+            android:clipToOutline="true"
+            android:scaleType="centerCrop"
+            android:src="@drawable/bubble_avatar" />
     </FrameLayout>
 
     <!-- Expanded panel -->
