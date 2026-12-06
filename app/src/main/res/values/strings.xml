@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Толстый Тикайло</string>
+    <string name="settings_title">Толстый Тикайло</string>
+    <string name="settings_subtitle">Плавающий ИИ-ассистент поверх экрана</string>
+    <string name="enable_assistant">Включить ассистента</string>
+    <string name="enable_assistant_desc">Показывать плавающую кнопку поверх других приложений</string>
+    <string name="server_url">Адрес OpenCode сервера</string>
+    <string name="server_url_hint">https://your-opencode-server</string>
+    <string name="api_key">API ключ (Bearer)</string>
+    <string name="api_key_hint">Вставь ключ OpenCode</string>
+    <string name="model">Модель (необязательно)</string>
+    <string name="model_hint">например: opencode/gpt-5</string>
+    <string name="save">Сохранить настройки</string>
+    <string name="saved">Настройки сохранены</string>
+    <string name="overlay_permission_needed">Нужно разрешение «Поверх других приложений»</string>
+    <string name="grant">Разрешить</string>
+    <string name="notif_channel">Ассистент</string>
+    <string name="notif_channel_desc">Постоянное уведомление для работы ассистента поверх экрана</string>
+    <string name="notif_title">Толстый Тикайло работает</string>
+    <string name="notif_text">Нажми, чтобы открыть настройки</string>
+    <string name="notif_stop">Выключить</string>
+    <string name="chat_hint">Спроси что-нибудь…</string>
+    <string name="send">Отправить</string>
+    <string name="close">Закрыть</string>
+    <string name="no_server">Укажи адрес OpenCode сервера в настройках</string>
+    <string name="error_prefix">Ошибка: </string>
+    <string name="thinking">Думаю…</string>
+    <string name="you">Вы</string>
+    <string name="assistant">Тикайло</string>
+    <string name="notification_permission_denied">Без разрешения на уведомления сервис может работать нестабильно</string>
+</resources>
