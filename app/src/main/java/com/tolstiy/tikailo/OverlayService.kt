@@ -195,9 +195,31 @@ class OverlayService : Service() {
 
         sendJob = serviceScope.launch {
             try {
-                val reply = withContext(Dispatchers.IO) { client.sendMessage(text) }
+                val screen = if (PhoneControlService.isEnabled()) {
+                    withContext(Dispatchers.IO) { PhoneControlService.getScreenText() }
+                } else null
+
+                val reply = withContext(Dispatchers.IO) { client.sendMessage(text, screen) }
+                val actions = PhoneActions.extract(reply)
+                val clean = PhoneActions.stripActions(reply)
+
                 adapter.removeLastIfPending()
-                adapter.add(ChatMessage(reply, fromUser = false))
+                if (clean.isNotBlank()) {
+                    adapter.add(ChatMessage(clean, fromUser = false))
+                }
+
+                if (actions.isNotEmpty()) {
+                    val results = mutableListOf<String>()
+                    for ((type, value) in actions) {
+                        val result = withContext(Dispatchers.IO) { PhoneActions.execute(type, value) }
+                        results.add("• $type: $result")
+                    }
+                    adapter.add(ChatMessage("Действия:\n" + results.joinToString("\n"), fromUser = false))
+                }
+
+                if (clean.isBlank() && actions.isEmpty()) {
+                    adapter.add(ChatMessage("(пустой ответ)", fromUser = false))
+                }
             } catch (t: Throwable) {
                 adapter.removeLastIfPending()
                 val msg = (t.message ?: t.toString()).take(500)

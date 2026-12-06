@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSave.setOnClickListener { saveSettings() }
         binding.btnOverlayPermission.setOnClickListener { requestOverlayPermission() }
+        binding.btnAccessibility.setOnClickListener { openAccessibilitySettings() }
         binding.switchEnabled.setOnCheckedChangeListener { _, isChecked ->
             prefs.enabled = isChecked
             if (isChecked) {
@@ -136,6 +137,10 @@ class MainActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
+    private fun openAccessibilitySettings() {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
     private fun refreshOverlayStatus() {
         val canDraw = Settings.canDrawOverlays(this)
         if (canDraw) {
@@ -146,6 +151,13 @@ class MainActivity : AppCompatActivity() {
             binding.btnOverlayPermission.visibility = View.VISIBLE
         }
 
+        val accEnabled = isAccessibilityServiceEnabled()
+        binding.textAccessibilityStatus.text = if (accEnabled) {
+            getString(R.string.accessibility_on)
+        } else {
+            getString(R.string.accessibility_off)
+        }
+
         val status = when {
             !prefs.enabled -> "Ассистент выключен"
             !canDraw -> "Включён, но нет разрешения на оверлей"
@@ -153,5 +165,11 @@ class MainActivity : AppCompatActivity() {
             else -> "Ассистент включён. Пузырь появится поверх экрана."
         }
         binding.textStatus.text = status
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val expected = "$packageName/${PhoneControlService::class.java.canonicalName}"
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 }

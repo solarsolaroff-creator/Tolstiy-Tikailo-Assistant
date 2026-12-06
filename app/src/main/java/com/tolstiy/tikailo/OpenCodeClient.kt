@@ -22,19 +22,33 @@ class OpenCodeClient(
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
     private val history = mutableListOf<Pair<String, String>>() // role to content
 
-    suspend fun sendMessage(text: String): String = withContext(Dispatchers.IO) {
+    suspend fun sendMessage(text: String, screenContext: String? = null): String = withContext(Dispatchers.IO) {
         val base = prefs.serverUrl.trim().trimEnd('/').ifBlank { Prefs.DEFAULT_SERVER_URL }
         val key = prefs.apiKey.trim()
         if (key.isBlank()) error("Не указан API ключ в настройках")
 
         val model = prefs.model.trim().ifBlank { DEFAULT_MODEL }
 
-        history.add("user" to text)
+        val userText = if (!screenContext.isNullOrBlank()) {
+            "$text\n\n[Текущее содержимое экрана]\n$screenContext"
+        } else {
+            text
+        }
+
+        history.add("user" to userText)
         // Keep last 20 messages to avoid huge payload.
         while (history.size > 20) history.removeAt(0)
 
+        val system = buildString {
+            append(SYSTEM_PROMPT)
+            if (PhoneControlService.isEnabled()) {
+                append("\n\n")
+                append(PhoneActions.instructions())
+            }
+        }
+
         val messages = JSONArray()
-        messages.put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+        messages.put(JSONObject().put("role", "system").put("content", system))
         for ((role, content) in history) {
             messages.put(JSONObject().put("role", role).put("content", content))
         }

@@ -29,4 +29,11 @@
     <string name="assistant">Тикайло</string>
     <string name="notification_permission_denied">Без разрешения на уведомления сервис может работать нестабильно</string>
     <string name="bubble_shape">Форма иконки ассистента</string>
+    <string name="accessibility_summary">Управление телефоном для ассистента</string>
+    <string name="accessibility_desc">Позволяет Толстому Тикайло читать экран и выполнять действия (нажатия, прокрутка, кнопки) по твоим запросам.</string>
+    <string name="phone_control">Управление телефоном</string>
+    <string name="phone_control_desc">Дай доступ «Специальные возможности», чтобы ассистент мог нажимать, скроллить и читать экран.</string>
+    <string name="open_accessibility">Открыть настройки доступа</string>
+    <string name="accessibility_on">Доступ к управлению: включён</string>
+    <string name="accessibility_off">Доступ к управлению: выключен</string>
 </resources>
