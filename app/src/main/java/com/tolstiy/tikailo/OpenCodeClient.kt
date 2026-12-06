@@ -125,7 +125,7 @@ class OpenCodeClient(
     }
 
     companion object {
-        private const val DEFAULT_MODEL = "big-pickle"
+        private const val DEFAULT_MODEL = "iceman-free"
         private const val SYSTEM_PROMPT = "Ты Толстый Тикайло — дружелюбный AI-ассистент. Отвечай по делу, понятно и на языке пользователя."
     }
 }

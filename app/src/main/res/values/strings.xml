@@ -9,7 +9,7 @@
     <string name="api_key">API ключ (Bearer)</string>
     <string name="api_key_hint">Вставь ключ OpenCode</string>
     <string name="model">Модель (необязательно)</string>
-    <string name="model_hint">например: opencode/gpt-5</string>
+    <string name="model_hint">например: iceman-free</string>
     <string name="save">Сохранить настройки</string>
     <string name="saved">Настройки сохранены</string>
     <string name="overlay_permission_needed">Нужно разрешение «Поверх других приложений»</string>
